@@ -1,15 +1,20 @@
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Sprout, Mail, Lock, Eye, EyeOff, User, Phone, MapPin, Tractor, ShoppingBag } from "lucide-react";
+import { Sprout, Mail, Lock, Eye, EyeOff, User, Phone, MapPin, Tractor, ShoppingBag, Loader2 } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
+import { toast } from "sonner";
 
 const Register = () => {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { signUp } = useAuth();
   const initialRole = searchParams.get("role") || "";
   
   const [showPassword, setShowPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const [selectedRole, setSelectedRole] = useState<"farmer" | "buyer" | "">(
     initialRole as "farmer" | "buyer" | ""
   );
@@ -18,13 +23,44 @@ const Register = () => {
     email: "",
     phone: "",
     password: "",
-    confirmPassword: "",
     location: "",
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    console.log("Register:", { ...formData, role: selectedRole });
+    
+    if (!selectedRole) {
+      toast.error("Please select a role");
+      return;
+    }
+
+    if (formData.password.length < 6) {
+      toast.error("Password must be at least 6 characters");
+      return;
+    }
+
+    setIsLoading(true);
+    
+    const { error } = await signUp(
+      formData.email,
+      formData.password,
+      formData.name,
+      selectedRole
+    );
+
+    setIsLoading(false);
+
+    if (error) {
+      if (error.message.includes("already registered")) {
+        toast.error("This email is already registered. Please sign in instead.");
+      } else {
+        toast.error(error.message);
+      }
+      return;
+    }
+
+    toast.success("Account created successfully! You can now sign in.");
+    navigate("/login");
   };
 
   return (
@@ -123,6 +159,7 @@ const Register = () => {
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     required
+                    disabled={isLoading}
                   />
                 </div>
               </div>
@@ -140,6 +177,7 @@ const Register = () => {
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                       required
+                      disabled={isLoading}
                     />
                   </div>
                 </div>
@@ -156,6 +194,7 @@ const Register = () => {
                       value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                       required
+                      disabled={isLoading}
                     />
                   </div>
                 </div>
@@ -175,6 +214,7 @@ const Register = () => {
                     value={formData.location}
                     onChange={(e) => setFormData({ ...formData, location: e.target.value })}
                     required
+                    disabled={isLoading}
                   />
                 </div>
               </div>
@@ -191,6 +231,7 @@ const Register = () => {
                     value={formData.password}
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                     required
+                    disabled={isLoading}
                   />
                   <button
                     type="button"
@@ -207,8 +248,16 @@ const Register = () => {
                 variant={selectedRole === "farmer" ? "farmer" : "buyer"} 
                 size="lg" 
                 className="w-full"
+                disabled={isLoading}
               >
-                Create {selectedRole === "farmer" ? "Farmer" : "Buyer"} Account
+                {isLoading ? (
+                  <>
+                    <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                    Creating Account...
+                  </>
+                ) : (
+                  `Create ${selectedRole === "farmer" ? "Farmer" : "Buyer"} Account`
+                )}
               </Button>
             </form>
           )}
