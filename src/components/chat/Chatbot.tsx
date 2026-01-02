@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, forwardRef } from "react";
 import { Button } from "@/components/ui/button";
 import { MessageCircle, X, Send, Bot } from "lucide-react";
 
@@ -68,20 +68,18 @@ const botResponses: Record<string, { text: string; options?: string[] }> = {
   },
 };
 
-const Chatbot = () => {
+const Chatbot = forwardRef<HTMLDivElement>((_, ref) => {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [inputValue, setInputValue] = useState("");
 
   const handleOptionClick = (option: string) => {
-    // Add user message
     const userMessage: Message = {
       id: messages.length + 1,
       text: option,
       isBot: false,
     };
-    
-    // Get bot response
+
     const response = botResponses[option] || botResponses.default;
     const botMessage: Message = {
       id: messages.length + 2,
@@ -89,33 +87,36 @@ const Chatbot = () => {
       isBot: true,
       options: response.options,
     };
-    
+
     setMessages([...messages, userMessage, botMessage]);
   };
 
   const handleSend = () => {
     if (!inputValue.trim()) return;
-    
+
     const userMessage: Message = {
       id: messages.length + 1,
       text: inputValue,
       isBot: false,
     };
-    
-    // Simple keyword matching
+
     let responseKey = "default";
     const lowerInput = inputValue.toLowerCase();
-    
+
     if (lowerInput.includes("register") || lowerInput.includes("sign up")) {
       responseKey = "How to register?";
     } else if (lowerInput.includes("order") || lowerInput.includes("buy")) {
       responseKey = "How to place an order?";
     } else if (lowerInput.includes("pay") || lowerInput.includes("payment")) {
       responseKey = "Payment queries";
-    } else if (lowerInput.includes("contact") || lowerInput.includes("support") || lowerInput.includes("help")) {
+    } else if (
+      lowerInput.includes("contact") ||
+      lowerInput.includes("support") ||
+      lowerInput.includes("help")
+    ) {
       responseKey = "Contact support";
     }
-    
+
     const response = botResponses[responseKey];
     const botMessage: Message = {
       id: messages.length + 2,
@@ -123,13 +124,13 @@ const Chatbot = () => {
       isBot: true,
       options: response.options,
     };
-    
+
     setMessages([...messages, userMessage, botMessage]);
     setInputValue("");
   };
 
   return (
-    <>
+    <div ref={ref}>
       {/* Chat Button */}
       <button
         onClick={() => setIsOpen(true)}
@@ -151,7 +152,9 @@ const Chatbot = () => {
               </div>
               <div className="text-primary-foreground">
                 <h3 className="font-semibold">E-Farm Support</h3>
-                <p className="text-xs text-primary-foreground/70">Online • Ready to help</p>
+                <p className="text-xs text-primary-foreground/70">
+                  Online • Ready to help
+                </p>
               </div>
             </div>
             <button
@@ -165,8 +168,11 @@ const Chatbot = () => {
           {/* Messages */}
           <div className="h-80 overflow-y-auto p-4 space-y-4">
             {messages.map((message) => (
-              <div key={message.id} className={`flex ${message.isBot ? "justify-start" : "justify-end"}`}>
-                <div className={`max-w-[85%] ${message.isBot ? "" : ""}`}>
+              <div
+                key={message.id}
+                className={`flex ${message.isBot ? "justify-start" : "justify-end"}`}
+              >
+                <div className="max-w-[85%]">
                   <div
                     className={`rounded-2xl px-4 py-3 ${
                       message.isBot
@@ -176,7 +182,7 @@ const Chatbot = () => {
                   >
                     <p className="text-sm whitespace-pre-line">{message.text}</p>
                   </div>
-                  
+
                   {/* Options */}
                   {message.options && message.isBot && (
                     <div className="mt-2 flex flex-wrap gap-2">
@@ -207,19 +213,17 @@ const Chatbot = () => {
                 placeholder="Type your message..."
                 className="flex-1 px-4 py-2 rounded-full bg-muted border-0 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               />
-              <Button
-                onClick={handleSend}
-                size="icon"
-                className="rounded-full"
-              >
+              <Button onClick={handleSend} size="icon" className="rounded-full">
                 <Send className="w-4 h-4" />
               </Button>
             </div>
           </div>
         </div>
       )}
-    </>
+    </div>
   );
-};
+});
+
+Chatbot.displayName = "Chatbot";
 
 export default Chatbot;
