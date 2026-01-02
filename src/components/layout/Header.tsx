@@ -85,9 +85,21 @@ const Header = forwardRef<HTMLElement>((_, ref) => {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem asChild>
-                    <Link to="/dashboard">Dashboard</Link>
-                  </DropdownMenuItem>
+                  {role === "admin" && (
+                    <DropdownMenuItem asChild>
+                      <Link to="/admin">Admin Dashboard</Link>
+                    </DropdownMenuItem>
+                  )}
+                  {role === "farmer" && (
+                    <DropdownMenuItem asChild>
+                      <Link to="/farmer-dashboard">Farmer Dashboard</Link>
+                    </DropdownMenuItem>
+                  )}
+                  {role === "buyer" && (
+                    <DropdownMenuItem asChild>
+                      <Link to="/products">Browse Products</Link>
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuItem onClick={handleSignOut} className="text-destructive">
                     <LogOut className="w-4 h-4 mr-2" />
                     Sign Out
