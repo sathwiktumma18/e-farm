@@ -82,12 +82,7 @@ const FarmerDashboard = () => {
     image_url: "",
   });
 
-  useEffect(() => {
-    if (!loading && (!user || role !== "farmer")) {
-      navigate("/");
-      toast.error("Access denied. Farmers only.");
-    }
-  }, [user, role, loading, navigate]);
+  // Route protection handled inline below - no useEffect redirect needed
 
   useEffect(() => {
     if (user && role === "farmer") {
@@ -216,13 +211,41 @@ const FarmerDashboard = () => {
       return;
     }
 
+    // Input validation
+    const price = parseFloat(newProduct.price);
+    if (isNaN(price) || price <= 0) {
+      toast.error("Price must be greater than 0");
+      return;
+    }
+
+    const quantity = parseInt(newProduct.quantity_available) || 0;
+    if (quantity < 0) {
+      toast.error("Quantity cannot be negative");
+      return;
+    }
+
+    if (newProduct.name.length > 200) {
+      toast.error("Product name must be less than 200 characters");
+      return;
+    }
+
+    if (newProduct.description && newProduct.description.length > 2000) {
+      toast.error("Description must be less than 2000 characters");
+      return;
+    }
+
+    if (!categories.includes(newProduct.category)) {
+      toast.error("Please select a valid category");
+      return;
+    }
+
     const { error } = await supabase.from("products").insert({
       farmer_id: user!.id,
-      name: newProduct.name,
-      description: newProduct.description || null,
-      price: parseFloat(newProduct.price),
+      name: newProduct.name.trim(),
+      description: newProduct.description?.trim() || null,
+      price: price,
       category: newProduct.category,
-      quantity_available: parseInt(newProduct.quantity_available) || 0,
+      quantity_available: quantity,
       unit: newProduct.unit,
       image_url: newProduct.image_url || null,
       is_active: true,
@@ -321,10 +344,29 @@ const FarmerDashboard = () => {
     return { totalRevenue, pendingRevenue, pendingOrders, deliveredOrders, monthlyRevenue, statusData, categoryData, topProducts };
   }, [orders, products]);
 
-  if (loading || loadingData) {
+  if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <p>Loading...</p>
+      </div>
+    );
+  }
+
+  // Early return for unauthorized access - prevents UI flash
+  if (!user || role !== "farmer") {
+    navigate("/");
+    toast.error("Access denied. Farmers only.");
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p>Redirecting...</p>
+      </div>
+    );
+  }
+
+  if (loadingData) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p>Loading dashboard...</p>
       </div>
     );
   }

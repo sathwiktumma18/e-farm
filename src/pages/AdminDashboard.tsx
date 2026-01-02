@@ -84,12 +84,7 @@ const AdminDashboard = () => {
   const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
   const [deletingFarmer, setDeletingFarmer] = useState<FarmerProfile | null>(null);
 
-  useEffect(() => {
-    if (!loading && (!user || role !== "admin")) {
-      navigate("/");
-      toast.error("Access denied. Admin only.");
-    }
-  }, [user, role, loading, navigate]);
+  // Route protection handled inline below - no useEffect redirect needed
 
   useEffect(() => {
     if (user && role === "admin") {
@@ -318,10 +313,29 @@ const AdminDashboard = () => {
     }
   };
 
-  if (loading || loadingData) {
+  if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <p>Loading...</p>
+      </div>
+    );
+  }
+
+  // Early return for unauthorized access - prevents UI flash
+  if (!user || role !== "admin") {
+    navigate("/");
+    toast.error("Access denied. Admin only.");
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p>Redirecting...</p>
+      </div>
+    );
+  }
+
+  if (loadingData) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p>Loading dashboard...</p>
       </div>
     );
   }
