@@ -80,10 +80,15 @@ const Checkout = () => {
 
       if (orderError) throw orderError;
 
-      // Create order items
+      // Create order items - check if item.id is a valid UUID
+      const isValidUUID = (str: string) => {
+        const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        return uuidRegex.test(str);
+      };
+
       const orderItems = items.map((item) => ({
         order_id: order.id,
-        product_id: item.id,
+        product_id: isValidUUID(item.id) ? item.id : null,
         product_name: item.name,
         quantity: item.quantity,
         price_at_purchase: item.price,
