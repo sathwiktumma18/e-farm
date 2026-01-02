@@ -92,6 +92,47 @@ const FarmerDashboard = () => {
   useEffect(() => {
     if (user && role === "farmer") {
       fetchData();
+
+      // Subscribe to real-time order notifications
+      const channel = supabase
+        .channel('farmer-orders')
+        .on(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'orders',
+            filter: `farmer_id=eq.${user.id}`
+          },
+          (payload) => {
+            console.log('New order received:', payload);
+            const newOrder = payload.new as any;
+            toast.success(`🎉 New order received! ₹${newOrder.total_amount}`, {
+              description: `Order #${newOrder.id.slice(0, 8)} has been placed.`,
+              duration: 8000,
+            });
+            // Refresh orders to get full details
+            fetchOrders();
+          }
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'orders',
+            filter: `farmer_id=eq.${user.id}`
+          },
+          () => {
+            // Silently refresh orders on updates
+            fetchOrders();
+          }
+        )
+        .subscribe();
+
+      return () => {
+        supabase.removeChannel(channel);
+      };
     }
   }, [user, role]);
 
