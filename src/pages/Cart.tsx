@@ -135,12 +135,14 @@ const Cart = () => {
                     </span>
                   </div>
                 </div>
-                <Button variant="hero" className="w-full" size="lg">
-                  Proceed to Checkout
-                  <ArrowRight className="w-5 h-5 ml-2" />
-                </Button>
+                <Link to="/checkout">
+                  <Button variant="hero" className="w-full" size="lg">
+                    Proceed to Checkout
+                    <ArrowRight className="w-5 h-5 ml-2" />
+                  </Button>
+                </Link>
                 <p className="text-xs text-muted-foreground text-center mt-4">
-                  Secure checkout powered by Stripe
+                  Secure checkout • COD & UPI available
                 </p>
               </div>
             </div>
