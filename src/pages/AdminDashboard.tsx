@@ -8,8 +8,27 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { Check, X, User, Package, ShoppingCart } from "lucide-react";
+import { Check, X, User, Package, ShoppingCart, Edit, Trash2 } from "lucide-react";
 
 interface FarmerProfile {
   id: string;
@@ -34,6 +53,8 @@ interface Product {
   is_active: boolean | null;
   farmer_id: string;
   farmer_name?: string;
+  location: string | null;
+  unit: string;
 }
 
 interface Order {
@@ -54,6 +75,14 @@ const AdminDashboard = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [loadingData, setLoadingData] = useState(true);
+  
+  // Edit dialogs
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [editingFarmer, setEditingFarmer] = useState<FarmerProfile | null>(null);
+  
+  // Delete dialogs
+  const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
+  const [deletingFarmer, setDeletingFarmer] = useState<FarmerProfile | null>(null);
 
   useEffect(() => {
     if (!loading && (!user || role !== "admin")) {
@@ -100,7 +129,6 @@ const AdminDashboard = () => {
       .order("created_at", { ascending: false });
 
     if (data) {
-      // Get farmer names
       const farmerIds = [...new Set(data.map((p) => p.farmer_id))];
       const { data: profiles } = await supabase
         .from("profiles")
@@ -198,6 +226,98 @@ const AdminDashboard = () => {
     }
   };
 
+  // Edit product
+  const handleUpdateProduct = async () => {
+    if (!editingProduct) return;
+    
+    const { error } = await supabase
+      .from("products")
+      .update({
+        name: editingProduct.name,
+        price: editingProduct.price,
+        description: editingProduct.description,
+        category: editingProduct.category,
+        location: editingProduct.location,
+      })
+      .eq("id", editingProduct.id);
+
+    if (error) {
+      toast.error("Failed to update product");
+    } else {
+      toast.success("Product updated successfully!");
+      setEditingProduct(null);
+      fetchProducts();
+    }
+  };
+
+  // Delete product
+  const handleDeleteProduct = async () => {
+    if (!deletingProduct) return;
+    
+    const { error } = await supabase
+      .from("products")
+      .delete()
+      .eq("id", deletingProduct.id);
+
+    if (error) {
+      toast.error("Failed to delete product");
+    } else {
+      toast.success("Product deleted successfully!");
+      setDeletingProduct(null);
+      fetchProducts();
+    }
+  };
+
+  // Update farmer profile
+  const handleUpdateFarmer = async () => {
+    if (!editingFarmer) return;
+    
+    const { error } = await supabase
+      .from("profiles")
+      .update({
+        full_name: editingFarmer.full_name,
+        phone: editingFarmer.phone,
+        village: editingFarmer.village,
+        district: editingFarmer.district,
+        state: editingFarmer.state,
+      })
+      .eq("user_id", editingFarmer.user_id);
+
+    if (error) {
+      toast.error("Failed to update farmer");
+    } else {
+      toast.success("Farmer updated successfully!");
+      setEditingFarmer(null);
+      fetchFarmers();
+    }
+  };
+
+  // Delete farmer (deactivate)
+  const handleDeleteFarmer = async () => {
+    if (!deletingFarmer) return;
+    
+    // Deactivate all farmer's products
+    await supabase
+      .from("products")
+      .update({ is_active: false })
+      .eq("farmer_id", deletingFarmer.user_id);
+
+    // Mark farmer as not approved
+    const { error } = await supabase
+      .from("profiles")
+      .update({ is_approved: false })
+      .eq("user_id", deletingFarmer.user_id);
+
+    if (error) {
+      toast.error("Failed to remove farmer");
+    } else {
+      toast.success("Farmer removed from platform!");
+      setDeletingFarmer(null);
+      fetchFarmers();
+      fetchProducts();
+    }
+  };
+
   if (loading || loadingData) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -257,7 +377,7 @@ const AdminDashboard = () => {
           </TabsList>
 
           <TabsContent value="farmers" className="space-y-4">
-            <h2 className="text-xl font-semibold">Farmer Approvals</h2>
+            <h2 className="text-xl font-semibold">Manage Farmers</h2>
             {farmers.length === 0 ? (
               <p className="text-muted-foreground">No farmers registered yet.</p>
             ) : (
@@ -286,6 +406,12 @@ const AdminDashboard = () => {
                             </Button>
                           </>
                         )}
+                        <Button size="sm" variant="outline" onClick={() => setEditingFarmer(farmer)}>
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                        <Button size="sm" variant="destructive" onClick={() => setDeletingFarmer(farmer)}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
                       </div>
                     </CardContent>
                   </Card>
@@ -295,7 +421,7 @@ const AdminDashboard = () => {
           </TabsContent>
 
           <TabsContent value="products" className="space-y-4">
-            <h2 className="text-xl font-semibold">Product Approvals</h2>
+            <h2 className="text-xl font-semibold">Manage Products</h2>
             {products.length === 0 ? (
               <p className="text-muted-foreground">No products added yet.</p>
             ) : (
@@ -316,7 +442,7 @@ const AdminDashboard = () => {
                           <p className="text-sm text-muted-foreground">
                             By: {product.farmer_name} | Category: {product.category}
                           </p>
-                          <p className="text-sm font-semibold text-primary">₹{product.price}</p>
+                          <p className="text-sm font-semibold text-primary">₹{product.price}/{product.unit}</p>
                           <p className="text-sm text-muted-foreground">{product.description}</p>
                         </div>
                       </div>
@@ -335,6 +461,12 @@ const AdminDashboard = () => {
                             </Button>
                           </>
                         )}
+                        <Button size="sm" variant="outline" onClick={() => setEditingProduct(product)}>
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                        <Button size="sm" variant="destructive" onClick={() => setDeletingProduct(product)}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
                       </div>
                     </CardContent>
                   </Card>
@@ -376,6 +508,147 @@ const AdminDashboard = () => {
         </Tabs>
       </main>
       <Footer />
+
+      {/* Edit Product Dialog */}
+      <Dialog open={!!editingProduct} onOpenChange={() => setEditingProduct(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Product</DialogTitle>
+          </DialogHeader>
+          {editingProduct && (
+            <div className="space-y-4">
+              <div>
+                <Label>Name</Label>
+                <Input
+                  value={editingProduct.name}
+                  onChange={(e) => setEditingProduct({ ...editingProduct, name: e.target.value })}
+                />
+              </div>
+              <div>
+                <Label>Price (₹)</Label>
+                <Input
+                  type="number"
+                  value={editingProduct.price}
+                  onChange={(e) => setEditingProduct({ ...editingProduct, price: Number(e.target.value) })}
+                />
+              </div>
+              <div>
+                <Label>Category</Label>
+                <Input
+                  value={editingProduct.category}
+                  onChange={(e) => setEditingProduct({ ...editingProduct, category: e.target.value })}
+                />
+              </div>
+              <div>
+                <Label>Location</Label>
+                <Input
+                  value={editingProduct.location || ""}
+                  onChange={(e) => setEditingProduct({ ...editingProduct, location: e.target.value })}
+                />
+              </div>
+              <div>
+                <Label>Description</Label>
+                <Input
+                  value={editingProduct.description || ""}
+                  onChange={(e) => setEditingProduct({ ...editingProduct, description: e.target.value })}
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditingProduct(null)}>Cancel</Button>
+            <Button onClick={handleUpdateProduct}>Save Changes</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Farmer Dialog */}
+      <Dialog open={!!editingFarmer} onOpenChange={() => setEditingFarmer(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Farmer</DialogTitle>
+          </DialogHeader>
+          {editingFarmer && (
+            <div className="space-y-4">
+              <div>
+                <Label>Full Name</Label>
+                <Input
+                  value={editingFarmer.full_name || ""}
+                  onChange={(e) => setEditingFarmer({ ...editingFarmer, full_name: e.target.value })}
+                />
+              </div>
+              <div>
+                <Label>Phone</Label>
+                <Input
+                  value={editingFarmer.phone || ""}
+                  onChange={(e) => setEditingFarmer({ ...editingFarmer, phone: e.target.value })}
+                />
+              </div>
+              <div>
+                <Label>Village</Label>
+                <Input
+                  value={editingFarmer.village || ""}
+                  onChange={(e) => setEditingFarmer({ ...editingFarmer, village: e.target.value })}
+                />
+              </div>
+              <div>
+                <Label>District</Label>
+                <Input
+                  value={editingFarmer.district || ""}
+                  onChange={(e) => setEditingFarmer({ ...editingFarmer, district: e.target.value })}
+                />
+              </div>
+              <div>
+                <Label>State</Label>
+                <Input
+                  value={editingFarmer.state || ""}
+                  onChange={(e) => setEditingFarmer({ ...editingFarmer, state: e.target.value })}
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditingFarmer(null)}>Cancel</Button>
+            <Button onClick={handleUpdateFarmer}>Save Changes</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Product Confirmation */}
+      <AlertDialog open={!!deletingProduct} onOpenChange={() => setDeletingProduct(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Product?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete "{deletingProduct?.name}". This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteProduct} className="bg-destructive text-destructive-foreground">
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Delete Farmer Confirmation */}
+      <AlertDialog open={!!deletingFarmer} onOpenChange={() => setDeletingFarmer(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove Farmer?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will deactivate "{deletingFarmer?.full_name}" and all their products. The farmer won't be able to sell on the platform anymore.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteFarmer} className="bg-destructive text-destructive-foreground">
+              Remove
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

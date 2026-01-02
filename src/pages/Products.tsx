@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import ProductCard from "@/components/products/ProductCard";
 import Chatbot from "@/components/chat/Chatbot";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Search, SlidersHorizontal, X } from "lucide-react";
+import { Search, SlidersHorizontal, X, Loader2 } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -13,111 +14,90 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { supabase } from "@/integrations/supabase/client";
 
-const allProducts = [
-  {
-    id: "1",
-    name: "Fresh Organic Tomatoes",
-    price: 45,
-    unit: "kg",
-    image: "https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=400&q=80",
-    farmer: "Ramesh Kumar",
-    location: "Punjab",
-    rating: 4.8,
-    category: "vegetables",
-  },
-  {
-    id: "2",
-    name: "Green Spinach Bundle",
-    price: 30,
-    unit: "bundle",
-    image: "https://images.unsplash.com/photo-1576045057995-568f588f82fb?w=400&q=80",
-    farmer: "Anita Devi",
-    location: "Haryana",
-    rating: 4.9,
-    category: "vegetables",
-  },
-  {
-    id: "3",
-    name: "Farm Fresh Potatoes",
-    price: 35,
-    unit: "kg",
-    image: "https://images.unsplash.com/photo-1518977676601-b53f82ber879?w=400&q=80",
-    farmer: "Suresh Singh",
-    location: "Uttar Pradesh",
-    rating: 4.7,
-    category: "vegetables",
-  },
-  {
-    id: "4",
-    name: "Organic Rice",
-    price: 80,
-    unit: "kg",
-    image: "https://images.unsplash.com/photo-1586201375761-83865001e31c?w=400&q=80",
-    farmer: "Lakshmi Farms",
-    location: "Tamil Nadu",
-    rating: 4.9,
-    category: "grains",
-  },
-  {
-    id: "5",
-    name: "Fresh Mangoes",
-    price: 120,
-    unit: "dozen",
-    image: "https://images.unsplash.com/photo-1553279768-865429fa0078?w=400&q=80",
-    farmer: "Ravi Orchards",
-    location: "Maharashtra",
-    rating: 4.8,
-    category: "fruits",
-  },
-  {
-    id: "6",
-    name: "Organic Milk",
-    price: 60,
-    unit: "liter",
-    image: "https://images.unsplash.com/photo-1563636619-e9143da7973b?w=400&q=80",
-    farmer: "Green Pastures Dairy",
-    location: "Gujarat",
-    rating: 4.9,
-    category: "dairy",
-  },
-  {
-    id: "7",
-    name: "Farm Eggs",
-    price: 90,
-    unit: "dozen",
-    image: "https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f?w=400&q=80",
-    farmer: "Happy Hens Farm",
-    location: "Karnataka",
-    rating: 4.7,
-    category: "poultry",
-  },
-  {
-    id: "8",
-    name: "Fresh Carrots",
-    price: 40,
-    unit: "kg",
-    image: "https://images.unsplash.com/photo-1598170845058-32b9d6a5da37?w=400&q=80",
-    farmer: "Organic Valley",
-    location: "Himachal Pradesh",
-    rating: 4.6,
-    category: "vegetables",
-  },
-];
+interface ProductData {
+  id: string;
+  name: string;
+  price: number;
+  unit: string;
+  image_url: string | null;
+  location: string | null;
+  rating: number | null;
+  category: string;
+  farmer_id: string;
+  farmer_name?: string;
+}
 
 const categories = ["all", "vegetables", "fruits", "grains", "dairy", "poultry"];
-const locations = ["all", "Punjab", "Haryana", "Uttar Pradesh", "Tamil Nadu", "Maharashtra", "Gujarat", "Karnataka", "Himachal Pradesh"];
 
 const Products = () => {
+  const [searchParams] = useSearchParams();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedLocation, setSelectedLocation] = useState("all");
   const [sortBy, setSortBy] = useState("popular");
   const [showFilters, setShowFilters] = useState(false);
+  const [products, setProducts] = useState<ProductData[]>([]);
+  const [locations, setLocations] = useState<string[]>(["all"]);
+  const [loading, setLoading] = useState(true);
 
-  const filteredProducts = allProducts.filter((product) => {
+  // Set initial category from URL params
+  useEffect(() => {
+    const categoryParam = searchParams.get("category");
+    if (categoryParam && categories.includes(categoryParam)) {
+      setSelectedCategory(categoryParam);
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
+    fetchProducts();
+  }, []);
+
+  const fetchProducts = async () => {
+    setLoading(true);
+    
+    // Fetch approved and active products
+    const { data: productsData, error } = await supabase
+      .from("products")
+      .select("*")
+      .eq("is_approved", true)
+      .eq("is_active", true);
+
+    if (error) {
+      console.error("Error fetching products:", error);
+      setLoading(false);
+      return;
+    }
+
+    if (productsData && productsData.length > 0) {
+      // Get farmer names
+      const farmerIds = [...new Set(productsData.map(p => p.farmer_id))];
+      const { data: profiles } = await supabase
+        .from("profiles")
+        .select("user_id, full_name")
+        .in("user_id", farmerIds);
+
+      const profileMap = new Map(profiles?.map(p => [p.user_id, p.full_name]) || []);
+
+      const enrichedProducts = productsData.map(p => ({
+        ...p,
+        farmer_name: profileMap.get(p.farmer_id) || "Local Farmer",
+      }));
+
+      setProducts(enrichedProducts);
+
+      // Extract unique locations
+      const uniqueLocations = [...new Set(productsData.map(p => p.location).filter(Boolean) as string[])];
+      setLocations(["all", ...uniqueLocations]);
+    }
+
+    setLoading(false);
+  };
+
+  const filteredProducts = products.filter((product) => {
     const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      product.farmer.toLowerCase().includes(searchQuery.toLowerCase());
+      (product.farmer_name?.toLowerCase().includes(searchQuery.toLowerCase()) ?? false);
     const matchesCategory = selectedCategory === "all" || product.category === selectedCategory;
     const matchesLocation = selectedLocation === "all" || product.location === selectedLocation;
     return matchesSearch && matchesCategory && matchesLocation;
@@ -126,7 +106,7 @@ const Products = () => {
   const sortedProducts = [...filteredProducts].sort((a, b) => {
     if (sortBy === "price-low") return a.price - b.price;
     if (sortBy === "price-high") return b.price - a.price;
-    if (sortBy === "rating") return b.rating - a.rating;
+    if (sortBy === "rating") return (b.rating || 0) - (a.rating || 0);
     return 0;
   });
 
@@ -138,6 +118,18 @@ const Products = () => {
   };
 
   const hasActiveFilters = searchQuery || selectedCategory !== "all" || selectedLocation !== "all";
+
+  // Transform product data to match ProductCard interface
+  const displayProducts = sortedProducts.map(p => ({
+    id: p.id,
+    name: p.name,
+    price: p.price,
+    unit: p.unit,
+    image: p.image_url || "https://images.unsplash.com/photo-1560493676-04071c5f467b?w=400&q=80",
+    farmer: p.farmer_name || "Local Farmer",
+    location: p.location || "India",
+    rating: p.rating || 4.5,
+  }));
 
   return (
     <div className="min-h-screen bg-background">
@@ -228,14 +220,18 @@ const Products = () => {
           {/* Results */}
           <div className="mb-4">
             <p className="text-sm text-muted-foreground">
-              Showing {sortedProducts.length} products
+              Showing {displayProducts.length} products
             </p>
           </div>
 
           {/* Products Grid */}
-          {sortedProducts.length > 0 ? (
+          {loading ? (
+            <div className="flex items-center justify-center py-16">
+              <Loader2 className="w-8 h-8 animate-spin text-primary" />
+            </div>
+          ) : displayProducts.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-              {sortedProducts.map((product) => (
+              {displayProducts.map((product) => (
                 <ProductCard key={product.id} product={product} />
               ))}
             </div>
