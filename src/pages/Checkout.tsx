@@ -64,43 +64,82 @@ const Checkout = () => {
     setIsLoading(true);
 
     try {
-      // Create order
-      const { data: order, error: orderError } = await supabase
-        .from("orders")
-        .insert({
-          buyer_id: user.id,
-          total_amount: totalPrice,
-          delivery_address: formData.address,
-          payment_method: paymentMethod,
-          payment_status: paymentMethod === "cod" ? "pending" : "completed",
-          status: "pending",
-        })
-        .select()
-        .single();
-
-      if (orderError) throw orderError;
-
-      // Create order items - check if item.id is a valid UUID
       const isValidUUID = (str: string) => {
         const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
         return uuidRegex.test(str);
       };
 
-      const orderItems = items.map((item) => ({
-        order_id: order.id,
-        product_id: isValidUUID(item.id) ? item.id : null,
-        product_name: item.name,
-        quantity: item.quantity,
-        price_at_purchase: item.price,
-      }));
+      // Get product details including farmer_id for all cart items
+      const productIds = items
+        .map((item) => item.id)
+        .filter((id) => isValidUUID(id));
 
-      const { error: itemsError } = await supabase
-        .from("order_items")
-        .insert(orderItems);
+      const { data: products, error: productsError } = await supabase
+        .from("products")
+        .select("id, farmer_id")
+        .in("id", productIds);
 
-      if (itemsError) throw itemsError;
+      if (productsError) throw productsError;
 
-      setOrderId(order.id);
+      // Create a map of product_id to farmer_id
+      const productFarmerMap = new Map<string, string>();
+      products?.forEach((p) => {
+        productFarmerMap.set(p.id, p.farmer_id);
+      });
+
+      // Group items by farmer_id
+      const itemsByFarmer = new Map<string, typeof items>();
+      items.forEach((item) => {
+        const farmerId = productFarmerMap.get(item.id) || "unknown";
+        if (!itemsByFarmer.has(farmerId)) {
+          itemsByFarmer.set(farmerId, []);
+        }
+        itemsByFarmer.get(farmerId)!.push(item);
+      });
+
+      let lastOrderId = "";
+
+      // Create separate orders for each farmer
+      for (const [farmerId, farmerItems] of itemsByFarmer) {
+        const orderTotal = farmerItems.reduce(
+          (sum, item) => sum + item.price * item.quantity,
+          0
+        );
+
+        const { data: order, error: orderError } = await supabase
+          .from("orders")
+          .insert({
+            buyer_id: user.id,
+            farmer_id: farmerId !== "unknown" ? farmerId : null,
+            total_amount: orderTotal,
+            delivery_address: formData.address,
+            payment_method: paymentMethod,
+            payment_status: paymentMethod === "cod" ? "pending" : "completed",
+            status: "placed",
+          })
+          .select()
+          .single();
+
+        if (orderError) throw orderError;
+
+        lastOrderId = order.id;
+
+        const orderItems = farmerItems.map((item) => ({
+          order_id: order.id,
+          product_id: isValidUUID(item.id) ? item.id : null,
+          product_name: item.name,
+          quantity: item.quantity,
+          price_at_purchase: item.price,
+        }));
+
+        const { error: itemsError } = await supabase
+          .from("order_items")
+          .insert(orderItems);
+
+        if (itemsError) throw itemsError;
+      }
+
+      setOrderId(lastOrderId);
       setOrderPlaced(true);
       clearCart();
       toast.success("Order placed successfully!");
