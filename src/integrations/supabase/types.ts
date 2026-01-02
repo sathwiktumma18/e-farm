@@ -142,6 +142,7 @@ export type Database = {
           id: string
           image_url: string | null
           is_active: boolean | null
+          is_approved: boolean | null
           location: string | null
           name: string
           price: number
@@ -158,6 +159,7 @@ export type Database = {
           id?: string
           image_url?: string | null
           is_active?: boolean | null
+          is_approved?: boolean | null
           location?: string | null
           name: string
           price: number
@@ -174,6 +176,7 @@ export type Database = {
           id?: string
           image_url?: string | null
           is_active?: boolean | null
+          is_approved?: boolean | null
           location?: string | null
           name?: string
           price?: number
@@ -193,6 +196,7 @@ export type Database = {
           email: string | null
           full_name: string | null
           id: string
+          is_approved: boolean | null
           phone: string | null
           state: string | null
           updated_at: string
@@ -207,6 +211,7 @@ export type Database = {
           email?: string | null
           full_name?: string | null
           id?: string
+          is_approved?: boolean | null
           phone?: string | null
           state?: string | null
           updated_at?: string
@@ -221,6 +226,7 @@ export type Database = {
           email?: string | null
           full_name?: string | null
           id?: string
+          is_approved?: boolean | null
           phone?: string | null
           state?: string | null
           updated_at?: string
