@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,7 +14,8 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { Plus, Package, ShoppingCart, AlertCircle } from "lucide-react";
+import { Plus, Package, ShoppingCart, AlertCircle, TrendingUp, IndianRupee, BarChart3, Clock } from "lucide-react";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line, Legend } from "recharts";
 
 interface Product {
   id: string;
@@ -49,6 +50,19 @@ interface Profile {
 }
 
 const categories = ["Vegetables", "Fruits", "Grains", "Dairy", "Spices", "Pulses", "Other"];
+
+const CHART_COLORS = ["hsl(var(--primary))", "hsl(var(--secondary))", "hsl(142, 76%, 36%)", "hsl(38, 92%, 50%)", "hsl(291, 64%, 42%)", "hsl(200, 74%, 46%)", "hsl(0, 72%, 51%)"];
+
+const getStatusColor = (status: string) => {
+  switch (status) {
+    case "placed": return "bg-yellow-500";
+    case "confirmed": return "bg-blue-500";
+    case "packed": return "bg-purple-500";
+    case "shipped": return "bg-orange-500";
+    case "delivered": return "bg-green-500";
+    default: return "bg-gray-500";
+  }
+};
 
 const FarmerDashboard = () => {
   const { user, role, loading } = useAuth();
@@ -206,6 +220,66 @@ const FarmerDashboard = () => {
     }
   };
 
+  // Calculate analytics data
+  const analytics = useMemo(() => {
+    const totalRevenue = orders.filter(o => o.status === "delivered").reduce((sum, o) => sum + o.total_amount, 0);
+    const pendingRevenue = orders.filter(o => o.status !== "delivered").reduce((sum, o) => sum + o.total_amount, 0);
+    const pendingOrders = orders.filter(o => o.status === "placed").length;
+    const deliveredOrders = orders.filter(o => o.status === "delivered").length;
+
+    // Monthly revenue for last 6 months
+    const monthlyRevenue: { month: string; revenue: number }[] = [];
+    for (let i = 5; i >= 0; i--) {
+      const date = new Date();
+      date.setMonth(date.getMonth() - i);
+      const monthName = date.toLocaleString("default", { month: "short" });
+      const monthOrders = orders.filter(o => {
+        const orderDate = new Date(o.created_at);
+        return orderDate.getMonth() === date.getMonth() && orderDate.getFullYear() === date.getFullYear();
+      });
+      monthlyRevenue.push({
+        month: monthName,
+        revenue: monthOrders.reduce((sum, o) => sum + o.total_amount, 0)
+      });
+    }
+
+    // Order status distribution
+    const statusCounts = orders.reduce((acc, o) => {
+      acc[o.status] = (acc[o.status] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+    const statusData = Object.entries(statusCounts).map(([status, count]) => ({ name: status, value: count }));
+
+    // Category-wise sales
+    const categorySales: Record<string, number> = {};
+    orders.forEach(order => {
+      order.items?.forEach(item => {
+        const product = products.find(p => p.name === item.product_name);
+        const category = product?.category || "Other";
+        categorySales[category] = (categorySales[category] || 0) + item.price_at_purchase * item.quantity;
+      });
+    });
+    const categoryData = Object.entries(categorySales).map(([category, sales]) => ({ category, sales }));
+
+    // Top selling products
+    const productSales: Record<string, { quantity: number; revenue: number }> = {};
+    orders.forEach(order => {
+      order.items?.forEach(item => {
+        if (!productSales[item.product_name]) {
+          productSales[item.product_name] = { quantity: 0, revenue: 0 };
+        }
+        productSales[item.product_name].quantity += item.quantity;
+        productSales[item.product_name].revenue += item.price_at_purchase * item.quantity;
+      });
+    });
+    const topProducts = Object.entries(productSales)
+      .map(([name, data]) => ({ name, ...data }))
+      .sort((a, b) => b.revenue - a.revenue)
+      .slice(0, 5);
+
+    return { totalRevenue, pendingRevenue, pendingOrders, deliveredOrders, monthlyRevenue, statusData, categoryData, topProducts };
+  }, [orders, products]);
+
   if (loading || loadingData) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -240,7 +314,28 @@ const FarmerDashboard = () => {
           </Card>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+        {/* Enhanced Stats Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
+              <IndianRupee className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-green-600">₹{analytics.totalRevenue.toLocaleString()}</div>
+              <p className="text-xs text-muted-foreground">From delivered orders</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-sm font-medium">Pending Revenue</CardTitle>
+              <Clock className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-orange-500">₹{analytics.pendingRevenue.toLocaleString()}</div>
+              <p className="text-xs text-muted-foreground">Orders in progress</p>
+            </CardContent>
+          </Card>
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-sm font-medium">My Products</CardTitle>
@@ -255,23 +350,154 @@ const FarmerDashboard = () => {
           </Card>
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">Orders Received</CardTitle>
+              <CardTitle className="text-sm font-medium">Orders</CardTitle>
               <ShoppingCart className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">{orders.length}</div>
               <p className="text-xs text-muted-foreground">
-                {orders.filter((o) => o.status === "placed").length} pending
+                {analytics.pendingOrders} pending · {analytics.deliveredOrders} delivered
               </p>
             </CardContent>
           </Card>
         </div>
 
-        <Tabs defaultValue="products" className="space-y-4">
+        <Tabs defaultValue="analytics" className="space-y-4">
           <TabsList>
-            <TabsTrigger value="products">My Products</TabsTrigger>
-            <TabsTrigger value="orders">Orders</TabsTrigger>
+            <TabsTrigger value="analytics">
+              <BarChart3 className="h-4 w-4 mr-2" />
+              Analytics
+            </TabsTrigger>
+            <TabsTrigger value="orders">
+              <ShoppingCart className="h-4 w-4 mr-2" />
+              Orders
+            </TabsTrigger>
+            <TabsTrigger value="products">
+              <Package className="h-4 w-4 mr-2" />
+              Products
+            </TabsTrigger>
           </TabsList>
+
+          {/* Analytics Tab */}
+          <TabsContent value="analytics" className="space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Monthly Revenue Chart */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <TrendingUp className="h-5 w-5" />
+                    Monthly Revenue
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="h-[300px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={analytics.monthlyRevenue}>
+                        <CartesianGrid strokeDasharray="3 3" />
+                        <XAxis dataKey="month" />
+                        <YAxis />
+                        <Tooltip formatter={(value) => [`₹${value}`, "Revenue"]} />
+                        <Line type="monotone" dataKey="revenue" stroke="hsl(var(--primary))" strokeWidth={2} dot={{ fill: "hsl(var(--primary))" }} />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Order Status Distribution */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Order Status Distribution</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="h-[300px]">
+                    {analytics.statusData.length > 0 ? (
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie
+                            data={analytics.statusData}
+                            cx="50%"
+                            cy="50%"
+                            labelLine={false}
+                            label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
+                            outerRadius={100}
+                            fill="#8884d8"
+                            dataKey="value"
+                          >
+                            {analytics.statusData.map((_, index) => (
+                              <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
+                            ))}
+                          </Pie>
+                          <Tooltip />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    ) : (
+                      <div className="h-full flex items-center justify-center text-muted-foreground">
+                        No orders yet
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Category-wise Sales */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Sales by Category</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="h-[300px]">
+                    {analytics.categoryData.length > 0 ? (
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={analytics.categoryData}>
+                          <CartesianGrid strokeDasharray="3 3" />
+                          <XAxis dataKey="category" />
+                          <YAxis />
+                          <Tooltip formatter={(value) => [`₹${value}`, "Sales"]} />
+                          <Bar dataKey="sales" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    ) : (
+                      <div className="h-full flex items-center justify-center text-muted-foreground">
+                        No sales data yet
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Top Selling Products */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Top Selling Products</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {analytics.topProducts.length > 0 ? (
+                    <div className="space-y-4">
+                      {analytics.topProducts.map((product, index) => (
+                        <div key={product.name} className="flex items-center justify-between">
+                          <div className="flex items-center gap-3">
+                            <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-sm font-bold text-primary">
+                              {index + 1}
+                            </div>
+                            <div>
+                              <p className="font-medium">{product.name}</p>
+                              <p className="text-sm text-muted-foreground">{product.quantity} units sold</p>
+                            </div>
+                          </div>
+                          <p className="font-semibold text-green-600">₹{product.revenue.toLocaleString()}</p>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="h-[200px] flex items-center justify-center text-muted-foreground">
+                      No sales yet
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
 
           <TabsContent value="products" className="space-y-4">
             <div className="flex justify-between items-center">
@@ -426,7 +652,23 @@ const FarmerDashboard = () => {
           </TabsContent>
 
           <TabsContent value="orders" className="space-y-4">
-            <h2 className="text-xl font-semibold">Orders Received</h2>
+            <div className="flex justify-between items-center">
+              <h2 className="text-xl font-semibold">Orders Received</h2>
+              <div className="flex gap-2 text-sm">
+                <Badge variant="outline" className="gap-1">
+                  <span className="w-2 h-2 rounded-full bg-yellow-500"></span>
+                  {orders.filter(o => o.status === "placed").length} Placed
+                </Badge>
+                <Badge variant="outline" className="gap-1">
+                  <span className="w-2 h-2 rounded-full bg-blue-500"></span>
+                  {orders.filter(o => o.status === "confirmed").length} Confirmed
+                </Badge>
+                <Badge variant="outline" className="gap-1">
+                  <span className="w-2 h-2 rounded-full bg-green-500"></span>
+                  {orders.filter(o => o.status === "delivered").length} Delivered
+                </Badge>
+              </div>
+            </div>
             {orders.length === 0 ? (
               <Card>
                 <CardContent className="p-8 text-center">
@@ -437,41 +679,55 @@ const FarmerDashboard = () => {
             ) : (
               <div className="grid gap-4">
                 {orders.map((order) => (
-                  <Card key={order.id}>
+                  <Card key={order.id} className="overflow-hidden">
+                    <div className={`h-1 ${getStatusColor(order.status)}`} />
                     <CardContent className="p-4">
-                      <div className="flex justify-between items-start mb-4">
+                      <div className="flex flex-col md:flex-row md:justify-between md:items-start gap-4 mb-4">
                         <div>
-                          <p className="font-medium">Order #{order.id.slice(0, 8)}</p>
+                          <div className="flex items-center gap-2">
+                            <p className="font-semibold text-lg">Order #{order.id.slice(0, 8)}</p>
+                            <Badge className={getStatusColor(order.status)}>{order.status}</Badge>
+                          </div>
                           <p className="text-sm text-muted-foreground">
                             {new Date(order.created_at).toLocaleString()}
                           </p>
                         </div>
                         <div className="text-right">
-                          <p className="font-semibold text-primary">₹{order.total_amount}</p>
-                          <Badge>{order.status}</Badge>
+                          <p className="text-2xl font-bold text-primary">₹{order.total_amount.toLocaleString()}</p>
+                          <Badge variant="outline">{order.payment_method} • {order.payment_status}</Badge>
                         </div>
                       </div>
 
-                      <div className="bg-muted p-3 rounded-lg mb-4">
-                        <p className="text-sm font-medium">Buyer Details:</p>
-                        <p className="text-sm">Name: {order.buyer_name}</p>
-                        <p className="text-sm">Phone: {order.buyer_phone}</p>
-                        <p className="text-sm">Address: {order.delivery_address || "N/A"}</p>
-                        <p className="text-sm">Payment: {order.payment_method} ({order.payment_status})</p>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                        <div className="bg-muted/50 p-3 rounded-lg">
+                          <p className="text-sm font-medium mb-2 flex items-center gap-2">
+                            <Package className="h-4 w-4" />
+                            Buyer Details
+                          </p>
+                          <div className="space-y-1 text-sm">
+                            <p><span className="text-muted-foreground">Name:</span> {order.buyer_name}</p>
+                            <p><span className="text-muted-foreground">Phone:</span> {order.buyer_phone}</p>
+                            <p><span className="text-muted-foreground">Address:</span> {order.delivery_address || "N/A"}</p>
+                          </div>
+                        </div>
+
+                        {order.items && order.items.length > 0 && (
+                          <div className="bg-muted/50 p-3 rounded-lg">
+                            <p className="text-sm font-medium mb-2">Order Items</p>
+                            <div className="space-y-1">
+                              {order.items.map((item, idx) => (
+                                <div key={idx} className="flex justify-between text-sm">
+                                  <span>{item.product_name} × {item.quantity}</span>
+                                  <span className="font-medium">₹{(item.price_at_purchase * item.quantity).toLocaleString()}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
 
-                      {order.items && order.items.length > 0 && (
-                        <div className="mb-4">
-                          <p className="text-sm font-medium mb-2">Items:</p>
-                          {order.items.map((item, idx) => (
-                            <p key={idx} className="text-sm text-muted-foreground">
-                              {item.product_name} x{item.quantity} - ₹{item.price_at_purchase}
-                            </p>
-                          ))}
-                        </div>
-                      )}
-
-                      <div className="flex gap-2">
+                      <div className="flex items-center gap-3">
+                        <span className="text-sm font-medium">Update Status:</span>
                         <Select
                           value={order.status}
                           onValueChange={(value) => updateOrderStatus(order.id, value)}
