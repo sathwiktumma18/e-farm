@@ -44,6 +44,16 @@ const ProductCard = forwardRef<HTMLDivElement, ProductCardProps>(
           <img
             src={product.image}
             alt={product.name}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            onError={(e) => {
+              // Avoid broken tiles when external image URLs fail
+              const img = e.currentTarget;
+              if (!img.dataset.fallback) {
+                img.dataset.fallback = "1";
+                img.src = "/placeholder.svg";
+              }
+            }}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
           />
           <div className="absolute top-3 right-3 flex items-center gap-1 bg-background/90 backdrop-blur-sm px-2 py-1 rounded-full">
