@@ -629,7 +629,7 @@ const AdminDashboard = () => {
       </Dialog>
 
       {/* Delete Product Confirmation */}
-      <AlertDialog open={!!deletingProduct} onOpenChange={() => setDeletingProduct(null)}>
+      <AlertDialog open={!!deletingProduct} onOpenChange={(open) => !open && setDeletingProduct(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete Product?</AlertDialogTitle>
@@ -639,7 +639,13 @@ const AdminDashboard = () => {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteProduct} className="bg-destructive text-destructive-foreground">
+            <AlertDialogAction 
+              onClick={(e) => {
+                e.preventDefault();
+                handleDeleteProduct();
+              }} 
+              className="bg-destructive text-destructive-foreground"
+            >
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -647,7 +653,7 @@ const AdminDashboard = () => {
       </AlertDialog>
 
       {/* Delete Farmer Confirmation */}
-      <AlertDialog open={!!deletingFarmer} onOpenChange={() => setDeletingFarmer(null)}>
+      <AlertDialog open={!!deletingFarmer} onOpenChange={(open) => !open && setDeletingFarmer(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Remove Farmer?</AlertDialogTitle>
@@ -657,7 +663,13 @@ const AdminDashboard = () => {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteFarmer} className="bg-destructive text-destructive-foreground">
+            <AlertDialogAction 
+              onClick={(e) => {
+                e.preventDefault();
+                handleDeleteFarmer();
+              }} 
+              className="bg-destructive text-destructive-foreground"
+            >
               Remove
             </AlertDialogAction>
           </AlertDialogFooter>
