@@ -1,73 +1,71 @@
-# Welcome to your Lovable project
+# 🌾 E-Farm: Direct-to-Consumer Agriculture Marketplace
 
-## Project info
+An agricultural e-commerce and direct-to-consumer marketplace connecting local farmers directly with consumers. Built with **React 18, TypeScript, Vite, Tailwind CSS, Shadcn UI, and Supabase**.
 
-**URL**: https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID
+---
 
-## How can I edit this code?
+## ✨ Features
 
-There are several ways of editing your application.
+- **Direct Farmer-to-Consumer Marketplace**: Eliminates middlemen; consumers get field-fresh produce at wholesale-fair prices.
+- **Rich Product Catalog**: Multi-category support across **Vegetables, Fruits, Grains, Dairy, Poultry, and Organic Specialties**.
+- **Interactive Product Details (`/products/:id`)**:
+  - High-resolution imagery with fallback protection
+  - Direct farmer provenance and geographical origin
+  - Certified organic and freshness badges
+  - Real-time quantity selectors
+  - "Add to Cart" and express "Buy Now" checkout workflows
+- **Cart & Order Management (`/cart` & `/checkout`)**:
+  - Persistent shopping cart backed by localStorage
+  - Instant quantity updates, removals, and price calculations
+  - Complete checkout flow with shipping address, phone validation, Cash on Delivery (COD), UPI, and Card options
+- **Authentication & Roles (`/login` & `/register`)**:
+  - Role-based account creation for **Buyers** and **Farmers**
+  - Supabase Auth integration with local session persistence
+  - Password recovery and reset flows
+- **Farmer & Admin Dashboards (`/farmer-dashboard` & `/admin`)**:
+  - Farmer dashboard to list produce, set pricing, and monitor active orders
+  - Admin dashboard for product approval and vendor verification
 
-**Use Lovable**
+---
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and start prompting.
+## 🛠️ Tech Stack
 
-Changes made via Lovable will be committed automatically to this repo.
+- **Frontend**: React 18, TypeScript, Vite
+- **Styling**: Tailwind CSS, Shadcn UI components, Lucide Icons, Sonner notifications
+- **State Management**: React Context (`CartContext`, `AuthContext`), TanStack React Query
+- **Backend & Database**: Supabase (PostgreSQL, Auth, Storage)
+- **Deployment**: Zero-config deployment for **Vercel** (`vercel.json`) and **Render** (`render.yaml`)
 
-**Use your preferred IDE**
+---
 
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
+## 🚀 Quick Start (Local Development)
 
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
+```bash
+# Clone the repository
+git clone https://github.com/sathwiktumma18/e-farm.git
+cd e-farm
 
-Follow these steps:
+# Install dependencies
+npm install
 
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
+# Start Vite development server
 npm run dev
 ```
 
-**Edit a file directly in GitHub**
+---
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+## 🌐 Production Deployment
 
-**Use GitHub Codespaces**
+### Option A: Deploy on Vercel (Recommended for Vite/React)
+1. Go to [vercel.com](https://vercel.com/new).
+2. Click **Import** next to `sathwiktumma18/e-farm`.
+3. Framework Preset: **Vite** (auto-detected).
+4. Click **Deploy**. The included `vercel.json` automatically handles SPA routing rewrites.
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
-
-## What technologies are used for this project?
-
-This project is built with:
-
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
-
-## How can I deploy this project?
-
-Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
-
-## Can I connect a custom domain to my Lovable project?
-
-Yes, you can!
-
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
-
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+### Option B: Deploy on Render (Static Site)
+1. Go to [dashboard.render.com](https://dashboard.render.com).
+2. Click **New +** -> **Static Site**.
+3. Connect repository `sathwiktumma18/e-farm`.
+4. Build Command: `npm run build`
+5. Publish Directory: `dist`
+6. Click **Create Static Site**.
