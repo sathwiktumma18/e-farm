@@ -29,7 +29,7 @@ const featuredProducts = [
     name: "Farm Fresh Potatoes",
     price: 35,
     unit: "kg",
-    image: "https://images.unsplash.com/photo-1518977676601-b53f82ber879?w=400&q=80",
+    image: "https://images.unsplash.com/photo-1518977676601-b53f82165bfa?w=400&q=80",
     farmer: "Suresh Singh",
     location: "Uttar Pradesh",
     rating: 4.7,

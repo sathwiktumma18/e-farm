@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
+import { defaultProducts } from "@/data/defaultProducts";
 
 interface ProductData {
   id: string;
@@ -29,7 +30,7 @@ interface ProductData {
   farmer_name?: string;
 }
 
-const categories = ["all", "vegetables", "fruits", "grains", "dairy", "poultry"];
+const categories = ["all", "vegetables", "fruits", "grains", "dairy", "poultry", "organic"];
 
 const Products = () => {
   const [searchParams] = useSearchParams();
@@ -56,50 +57,86 @@ const Products = () => {
 
   const fetchProducts = async () => {
     setLoading(true);
-    
-    // Fetch approved and active products
-    const { data: productsData, error } = await supabase
-      .from("products")
-      .select("*")
-      .eq("is_approved", true)
-      .eq("is_active", true);
 
-    if (error) {
-      console.error("Error fetching products:", error);
-      setLoading(false);
-      return;
-    }
+    const fallbackList: ProductData[] = defaultProducts.map((p) => ({
+      id: p.id,
+      name: p.name,
+      price: p.price,
+      unit: p.unit,
+      image_url: p.image,
+      location: p.location,
+      rating: p.rating,
+      category: p.category.toLowerCase(),
+      farmer_id: "default-farmer",
+      farmer_name: p.farmer,
+    }));
 
-    if (productsData && productsData.length > 0) {
-      // Get farmer names
-      const farmerIds = [...new Set(productsData.map(p => p.farmer_id))];
-      const { data: profiles } = await supabase
-        .from("profiles")
-        .select("user_id, full_name")
-        .in("user_id", farmerIds);
+    try {
+      // Fetch approved and active products from Supabase
+      const { data: productsData, error } = await supabase
+        .from("products")
+        .select("*")
+        .eq("is_approved", true)
+        .eq("is_active", true);
 
-      const profileMap = new Map(profiles?.map(p => [p.user_id, p.full_name]) || []);
+      if (!error && productsData && productsData.length > 0) {
+        // Get farmer names
+        const farmerIds = [...new Set(productsData.map((p) => p.farmer_id))];
+        const { data: profiles } = await supabase
+          .from("profiles")
+          .select("user_id, full_name")
+          .in("user_id", farmerIds);
 
-      const enrichedProducts = productsData.map(p => ({
-        ...p,
-        farmer_name: profileMap.get(p.farmer_id) || "Local Farmer",
-      }));
+        const profileMap = new Map(profiles?.map((p) => [p.user_id, p.full_name]) || []);
 
-      setProducts(enrichedProducts);
+        const enrichedSupabase: ProductData[] = productsData.map((p) => ({
+          ...p,
+          category: (p.category || "vegetables").toLowerCase(),
+          farmer_name: profileMap.get(p.farmer_id) || "Local Farmer",
+        }));
 
-      // Extract unique locations
-      const uniqueLocations = [...new Set(productsData.map(p => p.location).filter(Boolean) as string[])];
+        // Merge supabase products with curated catalog (Supabase first)
+        const combined = [...enrichedSupabase];
+        const existingNames = new Set(enrichedSupabase.map((p) => p.name.toLowerCase()));
+        for (const fb of fallbackList) {
+          if (!existingNames.has(fb.name.toLowerCase())) {
+            combined.push(fb);
+          }
+        }
+
+        setProducts(combined);
+        const uniqueLocations = [
+          ...new Set(combined.map((p) => p.location).filter(Boolean) as string[]),
+        ];
+        setLocations(["all", ...uniqueLocations]);
+      } else {
+        setProducts(fallbackList);
+        const uniqueLocations = [
+          ...new Set(fallbackList.map((p) => p.location).filter(Boolean) as string[]),
+        ];
+        setLocations(["all", ...uniqueLocations]);
+      }
+    } catch (err) {
+      console.error("Error fetching products:", err);
+      setProducts(fallbackList);
+      const uniqueLocations = [
+        ...new Set(fallbackList.map((p) => p.location).filter(Boolean) as string[]),
+      ];
       setLocations(["all", ...uniqueLocations]);
+    } finally {
+      setLoading(false);
     }
-
-    setLoading(false);
   };
 
   const filteredProducts = products.filter((product) => {
-    const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    const matchesSearch =
+      product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (product.farmer_name?.toLowerCase().includes(searchQuery.toLowerCase()) ?? false);
-    const matchesCategory = selectedCategory === "all" || product.category === selectedCategory;
-    const matchesLocation = selectedLocation === "all" || product.location === selectedLocation;
+    const matchesCategory =
+      selectedCategory === "all" ||
+      product.category?.toLowerCase() === selectedCategory.toLowerCase();
+    const matchesLocation =
+      selectedLocation === "all" || product.location === selectedLocation;
     return matchesSearch && matchesCategory && matchesLocation;
   });
 
